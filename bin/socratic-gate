@@ -90,6 +90,12 @@ def _block(reason: str) -> int:
 
 def main() -> int:
     raw = sys.stdin.read()
+    if os.environ.get("SOCRATIC_DEBUG_STDIN"):
+        try:
+            with open(os.environ["SOCRATIC_DEBUG_STDIN"], "a", encoding="utf-8") as f:
+                f.write(raw + "\n")
+        except Exception:
+            pass
     try:
         data = json.loads(raw) if raw.strip() else {}
     except Exception:
@@ -98,6 +104,15 @@ def main() -> int:
 
     msg = data.get("last_assistant_message")
     active = bool(data.get("stop_hook_active"))
+
+    # Conclusion exemption: the socratic-conclusion agent is the ONE place
+    # declarative output is correct. The Stop payload carries the scoped agent
+    # as `agent_type` (e.g. "socratic:socratic-conclusion"), so exempt it here.
+    agent_type = data.get("agent_type")
+    if isinstance(agent_type, str) and "socratic-conclusion" in agent_type:
+        _save_state({"key": None, "blocks": 0})
+        return 0
+
     if not isinstance(msg, str):
         _log("last_assistant_message missing/not a string — failing open")
         return 0

@@ -86,6 +86,18 @@ def test_failure_injection_degrades_gracefully():
         assert r3.stdout.strip() == ""
 
 
+def test_conclusion_agent_exempt():
+    with tempfile.TemporaryDirectory() as d:
+        summary = "You weighed Rust versus Go and landed on Rust for its performance guarantees."
+        r = _run(
+            {"last_assistant_message": summary, "stop_hook_active": False,
+             "agent_type": "socratic:socratic-conclusion"},
+            d,
+        )
+        assert r.returncode == 0
+        assert r.stdout.strip() == ""  # declarative output allowed for the conclusion agent
+
+
 if __name__ == "__main__":
     import traceback
 
