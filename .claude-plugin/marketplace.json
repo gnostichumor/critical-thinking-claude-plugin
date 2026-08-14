@@ -1,0 +1,12 @@
+{
+  "name": "socratic-plugins",
+  "owner": { "name": "Matt Preston" },
+  "plugins": [
+    {
+      "name": "socratic",
+      "source": "./plugins/socratic",
+      "description": "Socratic tutor — never answers, asks exactly one question per turn.",
+      "version": "0.1.0"
+    }
+  ]
+}

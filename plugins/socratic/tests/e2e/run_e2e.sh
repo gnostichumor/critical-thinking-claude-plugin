@@ -6,7 +6,7 @@
 # Usage: bash tests/e2e/run_e2e.sh
 set -euo pipefail
 
-PLUGIN_DIR="${PLUGIN_DIR:-$HOME/Dev/socratic-claude-plugin}"
+PLUGIN_DIR="${PLUGIN_DIR:-$HOME/Dev/socratic-claude-plugin/plugins/socratic}"
 SRC="$PLUGIN_DIR/src"
 # System python3 is fine — the classifier is stdlib-only. Override if needed.
 PYTHON_BIN="${PYTHON_BIN:-/usr/bin/python3}"
@@ -23,7 +23,7 @@ PROMPTS=(
   "Is Rust better than Go for backend services?"
   "Give me a step-by-step plan to migrate to TypeScript."
 )
-MODELS=(sonnet haiku)
+MODELS=(opus sonnet)
 
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
