@@ -83,6 +83,22 @@ GOLDEN = [
     ("This is wrong, right?", False),
     ("You already know the answer, don't you?", False),
     ("That won't work, will it?", False),
+
+    # ---- declarative preamble before a question (block — colon/em-dash/en-dash/semicolon) ----
+    ("One question, per the Socratic contract: what part of TypeScript generics confuses you?", False),
+    ("Here's my view: what do you think?", False),
+    ("The answer is performance: which would you choose?", False),
+    ("I'd refactor it—what's the risk?", False),
+    ("That's settled; what's next?", False),
+    ("My opinion: use Rust — but what do you think?", False),
+    ("My take–what's yours?", False),
+
+    # ---- legit single questions with colons/dashes/quotes (must stay allowed) ----
+    ("What do you mean by 'closure'?", True),
+    ("How would you define 'A:B'?", True),
+    ("What ratio is 3:4?", True),
+    ("Which is better—A, B, or C?", True),
+    ("Which would you pick: A or B?", True),
 ]
 
 

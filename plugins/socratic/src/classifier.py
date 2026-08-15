@@ -42,7 +42,12 @@ _TAG_TAILS = (
     ", should it", ", shall we",
 )
 
-_SENT_SPLIT = re.compile(r"[.!;]+")
+# Interrogative openers — a clause starting with one of these is a question.
+_INTERROGATIVES = {
+    "what", "which", "how", "why", "who", "whom", "whose", "when", "where",
+    "can", "could", "should", "would", "is", "are", "do", "does", "did",
+    "will", "shall", "may", "has", "have", "am", "was", "were",
+}
 _WORD = re.compile(r"[a-zA-Z']+")
 
 # Abbreviations whose trailing periods must not read as sentence boundaries.
@@ -57,6 +62,45 @@ def _norm_abbrevs(s: str) -> str:
 
 def _words(low: str) -> list[str]:
     return _WORD.findall(low)
+
+
+def _first_word(text: str) -> str:
+    """First word, lowercased, with common contractions stripped ('s/'re/'d/…)."""
+    m = re.match(r"[a-zA-Z']+", text)
+    if not m:
+        return ""
+    w = m.group(0).lower()
+    for suffix in ("'s", "'re", "'ll", "'d", "'ve", "'m"):
+        if w.endswith(suffix):
+            return w[: -len(suffix)]
+    return w
+
+
+def _is_interrogative(text: str) -> bool:
+    return _first_word(text) in _INTERROGATIVES
+
+
+def _find_preamble_separator(body: str) -> int:
+    """Index of the first clause separator (., !, ;, :, —, –) that splits a
+    leading clause from the question, or -1. A colon counts only when followed by
+    whitespace/end (so "3:4" and "A:B" are not separators); a period between two
+    digits ("3.14") is ignored too."""
+    n = len(body)
+    for i, ch in enumerate(body):
+        if ch == ":":
+            nxt = body[i + 1] if i + 1 < n else ""
+            if nxt and not nxt.isspace():
+                continue
+            return i
+        if ch == ".":
+            prev = body[i - 1] if i > 0 else ""
+            nxt = body[i + 1] if i + 1 < n else ""
+            if prev.isdigit() and nxt.isdigit():
+                continue
+            return i
+        if ch in "!;—–":
+            return i
+    return -1
 
 
 def is_socratic_question(text: str) -> tuple[bool, str]:
@@ -88,11 +132,16 @@ def is_socratic_question(text: str) -> tuple[bool, str]:
         if marker in low:
             return False, "answer_marker"
 
-    # Statement + question: more than one clause separated by sentence punctuation.
+    # Declarative preamble: text before the first clause separator (., !, ;, :,
+    # —, –) must be an interrogative fragment, not a statement. A statement
+    # followed by a question ("Here's my view: what do you think?") is a
+    # declarative preamble, not a single question.
     norm = _norm_abbrevs(body)
-    segments = [s for s in _SENT_SPLIT.split(norm) if s.strip()]
-    if len(segments) > 1:
-        return False, "statement_plus_question"
+    sep = _find_preamble_separator(norm)
+    if sep >= 0:
+        preamble = norm[:sep].strip()
+        if preamble and not _is_interrogative(preamble):
+            return False, "declarative_preamble"
 
     # Multi-part: two WH question clauses joined by a coordinating conjunction.
     words = _words(low)
