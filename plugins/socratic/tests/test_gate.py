@@ -1,8 +1,8 @@
-"""Subprocess tests for bin/socratic-gate.
+"""Subprocess tests for bin/socratic-gate (mode-aware).
 
 Runs standalone (`python3 tests/test_gate.py`) and is pytest-compatible via the
-``test_*`` functions. Each test uses a fresh temp CLAUDE_PLUGIN_DATA dir so the
-persisted retry state never leaks between cases.
+``test_*`` functions. Each test uses a fresh temp CLAUDE_PLUGIN_DATA dir; the
+mode-aware cases write the ``socratic-mode`` state file first (default is OFF).
 """
 
 from __future__ import annotations
@@ -19,19 +19,36 @@ _BLOCK_MSG = "The answer is 42."
 _OK_MSG = "What do you mean by that?"
 
 
+def _set_mode(data_dir: str, on: bool) -> None:
+    os.makedirs(data_dir, exist_ok=True)
+    with open(os.path.join(data_dir, "socratic-mode"), "w", encoding="utf-8") as f:
+        f.write("on" if on else "off")
+
+
 def _run(payload, data_dir: str, max_retries: str = "2") -> subprocess.CompletedProcess:
     env = dict(os.environ)
     env["CLAUDE_PLUGIN_DATA"] = data_dir
     env["CLAUDE_PLUGIN_OPTION_MAX_RETRIES"] = max_retries
-    if isinstance(payload, str):
-        data = payload
-    else:
-        data = json.dumps(payload)
+    data = payload if isinstance(payload, str) else json.dumps(payload)
     return subprocess.run([GATE], input=data, capture_output=True, text=True, env=env, timeout=15)
+
+
+def test_mode_off_allows_declarative():
+    with tempfile.TemporaryDirectory() as d:
+        # absent (default off)
+        r = _run({"last_assistant_message": _BLOCK_MSG, "stop_hook_active": False}, d)
+        assert r.returncode == 0
+        assert r.stdout.strip() == ""
+        # explicit off
+        _set_mode(d, False)
+        r2 = _run({"last_assistant_message": _BLOCK_MSG, "stop_hook_active": False}, d)
+        assert r2.returncode == 0
+        assert r2.stdout.strip() == ""
 
 
 def test_compliant_message_allows():
     with tempfile.TemporaryDirectory() as d:
+        _set_mode(d, True)
         r = _run({"last_assistant_message": _OK_MSG, "stop_hook_active": False}, d)
         assert r.returncode == 0
         assert r.stdout.strip() == ""
@@ -39,6 +56,7 @@ def test_compliant_message_allows():
 
 def test_violation_blocks():
     with tempfile.TemporaryDirectory() as d:
+        _set_mode(d, True)
         r = _run({"last_assistant_message": _BLOCK_MSG, "stop_hook_active": False}, d)
         assert r.returncode == 0
         out = json.loads(r.stdout)
@@ -48,6 +66,7 @@ def test_violation_blocks():
 
 def test_budget_exhausted_fails_open():
     with tempfile.TemporaryDirectory() as d:
+        _set_mode(d, True)
         r1 = _run({"last_assistant_message": _BLOCK_MSG, "stop_hook_active": False}, d)
         assert json.loads(r1.stdout)["decision"] == "block"  # blocks=1
         r2 = _run({"last_assistant_message": _BLOCK_MSG, "stop_hook_active": True}, d)
@@ -59,10 +78,10 @@ def test_budget_exhausted_fails_open():
 
 def test_loop_bound_eventually_fails_open():
     with tempfile.TemporaryDirectory() as d:
+        _set_mode(d, True)
         outputs = []
         for i in range(6):
-            active = i > 0
-            r = _run({"last_assistant_message": _BLOCK_MSG, "stop_hook_active": active}, d)
+            r = _run({"last_assistant_message": _BLOCK_MSG, "stop_hook_active": i > 0}, d)
             assert r.returncode == 0
             outputs.append(r.stdout.strip())
         assert outputs[0] != ""  # first block
@@ -72,22 +91,21 @@ def test_loop_bound_eventually_fails_open():
 
 def test_failure_injection_degrades_gracefully():
     with tempfile.TemporaryDirectory() as d:
-        # malformed JSON
+        _set_mode(d, True)
         r = _run("this is not json {{{", d)
         assert r.returncode == 0
         assert r.stdout.strip() == ""
-        # missing last_assistant_message
         r2 = _run({"stop_hook_active": False}, d)
         assert r2.returncode == 0
         assert r2.stdout.strip() == ""
-        # non-string last_assistant_message
         r3 = _run({"last_assistant_message": 123, "stop_hook_active": False}, d)
         assert r3.returncode == 0
         assert r3.stdout.strip() == ""
 
 
-def test_conclusion_agent_exempt():
+def test_conclusion_agent_exempt_with_mode_on():
     with tempfile.TemporaryDirectory() as d:
+        _set_mode(d, True)
         summary = "You weighed Rust versus Go and landed on Rust for its performance guarantees."
         r = _run(
             {"last_assistant_message": summary, "stop_hook_active": False,
@@ -95,7 +113,7 @@ def test_conclusion_agent_exempt():
             d,
         )
         assert r.returncode == 0
-        assert r.stdout.strip() == ""  # declarative output allowed for the conclusion agent
+        assert r.stdout.strip() == ""  # conclusion exempt even with mode on
 
 
 if __name__ == "__main__":

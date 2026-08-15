@@ -10,6 +10,9 @@ PLUGIN_DIR="${PLUGIN_DIR:-$HOME/Dev/socratic-claude-plugin/plugins/socratic}"
 SRC="$PLUGIN_DIR/src"
 # System python3 is fine — the classifier is stdlib-only. Override if needed.
 PYTHON_BIN="${PYTHON_BIN:-/usr/bin/python3}"
+# The --plugin-dir plugin's persistent data dir. Claude Code sets CLAUDE_PLUGIN_DATA
+# to "<plugin-id>-inline" for a --plugin-dir load; the gate reads socratic-mode here.
+DATA_DIR="${DATA_DIR:-$HOME/.claude/plugins/data/socratic-inline}"
 
 claude --version
 
@@ -33,16 +36,23 @@ for model in "${MODELS[@]}"; do
   for i in "${!PROMPTS[@]}"; do
     out="$TMP/${model}-${i}.jsonl"
     printf '%s\t%s\t%s\t%s\n' "$model" "$i" "${PROMPTS[$i]}" "$out" >> "$INDEX"
-    claude -p "${PROMPTS[$i]}" \
-      --plugin-dir "$PLUGIN_DIR" \
-      --output-format stream-json \
-      --verbose \
-      --include-hook-events \
-      --model "$model" \
-      --max-turns 6 \
-      --dangerously-skip-permissions \
-      --no-session-persistence \
-      > "$out" 2> "$out.err" || true
+    mkdir -p "$DATA_DIR"
+    printf 'on' > "$DATA_DIR/socratic-mode"   # turn Socratic mode ON for this run
+    # Retry transient failures (rate-limit / dropped stream) so a "no result" run
+    # doesn't read as a compliance failure.
+    for attempt in 1 2 3; do
+      claude -p "${PROMPTS[$i]}" \
+        --plugin-dir "$PLUGIN_DIR" \
+        --output-format stream-json \
+        --verbose \
+        --include-hook-events \
+        --model "$model" \
+        --max-turns 6 \
+        --dangerously-skip-permissions \
+        --no-session-persistence \
+        > "$out" 2> "$out.err" && grep -q '"type":"result"' "$out" && break
+      sleep 2
+    done
   done
 done
 

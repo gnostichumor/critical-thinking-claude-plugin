@@ -1,11 +1,10 @@
 {
   "hooks": {
+    "UserPromptExpansion": [
+      { "hooks": [ { "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/socratic-mode-hook\"" } ] }
+    ],
     "Stop": [
-      {
-        "hooks": [
-          { "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/socratic-gate\"" }
-        ]
-      }
+      { "hooks": [ { "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/socratic-gate\"" } ] }
     ]
   }
 }

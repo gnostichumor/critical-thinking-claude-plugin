@@ -1,0 +1,36 @@
+#!/usr/bin/env python3
+"""CLI: socratic-mode on|off|status. Resolves src/ robustly regardless of cwd."""
+
+from __future__ import annotations
+
+import os
+import sys
+
+_PLUGIN_ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+sys.path.insert(0, os.path.join(_PLUGIN_ROOT, "src"))
+sys.path.insert(0, _PLUGIN_ROOT)
+
+from mode import get_mode, log_event, set_mode  # noqa: E402
+
+
+def main() -> int:
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "status"
+    if cmd == "on":
+        set_mode(True)
+        log_event("mode_on")
+        print("on")
+        return 0
+    if cmd == "off":
+        set_mode(False)
+        log_event("mode_off")
+        print("off")
+        return 0
+    if cmd == "status":
+        print(get_mode() or "off")
+        return 0
+    print("usage: socratic-mode [on|off|status]", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())
