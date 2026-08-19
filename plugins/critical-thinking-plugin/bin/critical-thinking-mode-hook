@@ -1,0 +1,44 @@
+#!/usr/bin/env python3
+"""UserPromptExpansion hook: owns the mode state deterministically.
+
+Reads one JSON object on stdin, extracts ``command_name``, and flips the mode
+when a critical-thinking command was invoked. Side-effect only — ALWAYS exits 0
+and never blocks a command expansion.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+
+_PLUGIN_ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+sys.path.insert(0, os.path.join(_PLUGIN_ROOT, "src"))
+sys.path.insert(0, _PLUGIN_ROOT)
+
+from mode import log_event, set_mode  # noqa: E402
+
+
+def main() -> int:
+    raw = sys.stdin.read()
+    try:
+        data = json.loads(raw) if raw.strip() else {}
+    except Exception:
+        return 0
+    command_name = data.get("command_name") or ""
+
+    if "critical-thinking-on" in command_name:
+        set_mode(True)
+        log_event("mode_on", command_name=command_name)
+    elif "critical-thinking-off" in command_name:
+        set_mode(False)
+        log_event("mode_off", command_name=command_name)
+    elif "critical-thinking-conclusion" in command_name:
+        set_mode(False)  # exiting critical-thinking mode so the gate won't block the summary
+        log_event("conclusion", command_name=command_name)
+    # anything else → no-op
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

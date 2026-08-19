@@ -1,0 +1,18 @@
+{
+  "name": "critical-thinking-plugin",
+  "version": "0.1.0",
+  "description": "A critical-thinking tutor that never answers — every reply is exactly one question.",
+  "author": { "name": "Matt Preston" },
+  "license": "MIT",
+  "homepage": "https://github.com/gnostichumor/critical-thinking-claude-plugin",
+  "repository": "https://github.com/gnostichumor/critical-thinking-claude-plugin",
+  "keywords": ["critical-thinking", "socratic", "tutor", "questioning", "learning"],
+  "userConfig": {
+    "max_retries": {
+      "type": "number",
+      "title": "Constraint retries",
+      "description": "How many corrective re-prompts the gate issues before it fails open (Claude Code still hard-caps at 8 consecutive blocks).",
+      "default": 2
+    }
+  }
+}

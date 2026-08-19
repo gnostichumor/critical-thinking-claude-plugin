@@ -1,12 +1,23 @@
 {
-  "name": "socratic-plugins",
-  "owner": { "name": "Matt Preston" },
+  "name": "critical-thinking-plugins",
+  "description": "A critical-thinking tutor plugin that, when enabled, never answers and asks exactly one question per turn.",
+  "owner": {
+    "name": "Matt Preston",
+    "url": "https://github.com/gnostichumor"
+  },
   "plugins": [
     {
-      "name": "socratic",
-      "source": "./plugins/socratic",
-      "description": "Socratic tutor — never answers, asks exactly one question per turn.",
-      "version": "0.1.0"
+      "name": "critical-thinking-plugin",
+      "source": "./plugins/critical-thinking-plugin",
+      "description": "Critical-thinking tutor — never answers, asks exactly one question per turn.",
+      "version": "0.1.0",
+      "author": { "name": "Matt Preston" },
+      "license": "MIT",
+      "homepage": "https://github.com/gnostichumor/critical-thinking-claude-plugin",
+      "repository": "https://github.com/gnostichumor/critical-thinking-claude-plugin",
+      "keywords": ["critical-thinking", "socratic", "tutor", "questioning", "learning"],
+      "category": "education",
+      "tags": ["critical-thinking", "socratic", "education", "questioning"]
     }
   ]
 }

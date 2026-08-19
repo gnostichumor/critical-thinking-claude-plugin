@@ -1,0 +1,10 @@
+{
+  "hooks": {
+    "UserPromptExpansion": [
+      { "hooks": [ { "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/critical-thinking-mode-hook\"" } ] }
+    ],
+    "Stop": [
+      { "hooks": [ { "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/critical-thinking-gate\"" } ] }
+    ]
+  }
+}
