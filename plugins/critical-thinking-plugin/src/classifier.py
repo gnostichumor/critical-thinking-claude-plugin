@@ -2,7 +2,8 @@
 
 `is_socratic_question(text) -> (ok, reason)` returns `ok=True` only when `text`
 is EXACTLY one question — a single trailing `?`, no multi-part question, and no
-declarative / opinion / answer content (the Socratic-questioning rule).
+declarative / opinion / answer content — optionally preceded by ONE short
+restatement of the user's claim (the "reflect-then-probe" rule).
 """
 
 from __future__ import annotations
@@ -103,6 +104,38 @@ def _find_preamble_separator(body: str) -> int:
     return -1
 
 
+# Reflect-preamble allowance: the reply may open with ONE short restatement of
+# the user's claim before the single question. The gate cannot verify a
+# restatement is faithful (it sees no user message), so it enforces only that
+# the preamble is short, free of opinion/answer/meta markers, and immediately
+# followed by one contiguous question (no further clause separator).
+_REFLECT_PREAMBLE_MAX_WORDS = 18
+
+_PREAMBLE_DISALLOWED = (
+    "i think", "i'd", "i would", "i believe", "i agree", "here's my",
+    "here is my", "my opinion", "my take", "my view", "the answer is",
+    "the short answer", "you should", "you ought", "you need to",
+    "in my opinion", "the fact is", "clearly", "obviously", "to answer",
+    "let me", "you're right", "that's right", "basically", "in short",
+    "note that", "i recommend", "i suggest", "per the socratic contract",
+    "per the critical-thinking contract",
+)
+
+
+def _is_reflect_preamble(preamble: str, remainder: str) -> bool:
+    """True iff `preamble` is a legal reflect preamble: short, no opinion/answer/
+    meta marker, and followed by one contiguous question (the remainder carries
+    no further clause separator — so an answer can't be smuggled between the
+    restatement and the question tail)."""
+    if len(_words(preamble)) > _REFLECT_PREAMBLE_MAX_WORDS:
+        return False
+    low = preamble.lower()
+    for marker in _PREAMBLE_DISALLOWED:
+        if marker in low:
+            return False
+    return _find_preamble_separator(remainder) == -1
+
+
 def is_socratic_question(text: str) -> tuple[bool, str]:
     t = (text or "").strip()
     if not t:
@@ -141,7 +174,9 @@ def is_socratic_question(text: str) -> tuple[bool, str]:
     if sep >= 0:
         preamble = norm[:sep].strip()
         if preamble and not _is_interrogative(preamble):
-            return False, "declarative_preamble"
+            remainder = norm[sep + 1:].strip()
+            if not _is_reflect_preamble(preamble, remainder):
+                return False, "declarative_preamble"
 
     # Multi-part: two WH question clauses joined by a coordinating conjunction.
     words = _words(low)

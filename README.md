@@ -1,8 +1,9 @@
 # critical-thinking-plugins
 
 A Claude Code plugin marketplace containing the **critical-thinking-plugin** — a
-critical-thinking tutor that, when enabled, **never answers** and asks exactly
-one question per turn (the Socratic method). Enforcement is a `Stop` hook gate
+critical-thinking tutor that, when enabled, **never answers**, restates your
+claim in one short sentence, and asks exactly one question per turn (the
+Socratic method). Enforcement is a `Stop` hook gate
 (a deterministic classifier + a bounded re-prompt loop, with Claude Code's own
 8-block cap as the hard backstop).
 
@@ -23,22 +24,27 @@ The marketplace name is `critical-thinking-plugins`; the plugin name is
 
 ## What it does (when ON)
 
-You ask for a direct answer; it replies with a single question that pushes you to
-work it out yourself.
+You ask for a direct answer; it **restates your position in its own words**, then
+asks a single question that pushes you to work it out yourself.
 
 > **You:** Explain what a JavaScript closure is, with a short example.
 >
-> **Plugin:** Why can the inner function still read `count` after `makeCounter`
-> has already returned?
+> **Plugin:** You're asking why an inner function can still read `count` after it
+> returns — what has to be true about its lifetime for that to work?
 
 ## The never-answer contract (when ON)
 
-- Every reply is exactly **one** question, ending in a single `?`.
-- No statements, opinions, or judgments; no multi-part questions.
+- Every reply is **one short restatement** of your claim (the *reflect*), then
+  exactly **one** question ending in a single `?` (the *probe*).
+- No answers, opinions, or judgments of its own; no multi-part questions; the
+  restatement is at most one sentence.
 - The question comes from one of five modes: **clarify**, **explore**,
   **strengthen**, **test**, **decide**.
 - The `Stop` hook gate (`bin/critical-thinking-gate`) re-checks every main-thread
-  reply and blocks any declarative/opinion/multi-part answer, forcing a re-answer.
+  reply and blocks any answer/opinion/multi-part reply — or a restatement longer
+  than one sentence — forcing a re-answer.
+- The tutor tracks a **through-line**: the restatement names what changed since
+  your previous message, so the conclusion can trace how your thinking sharpened.
 - The **one exception** is `critical-thinking-conclusion`, which produces a
   declarative summary (the gate exempts it by `agent_type`).
 

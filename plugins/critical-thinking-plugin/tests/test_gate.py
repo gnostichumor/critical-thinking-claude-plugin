@@ -116,6 +116,33 @@ def test_conclusion_agent_exempt_with_mode_on():
         assert r.stdout.strip() == ""  # conclusion exempt even with mode on
 
 
+def test_reflect_preamble_allowed():
+    with tempfile.TemporaryDirectory() as d:
+        _set_mode(d, True)
+        msg = "You're weighing a histogram against a hard threshold — which better matches 'fewer clicks'?"
+        r = _run({"last_assistant_message": msg, "stop_hook_active": False}, d)
+        assert r.returncode == 0
+        assert r.stdout.strip() == ""
+
+
+def test_opinion_preamble_blocks():
+    with tempfile.TemporaryDirectory() as d:
+        _set_mode(d, True)
+        msg = "I'd refactor it—what's the risk?"
+        r = _run({"last_assistant_message": msg, "stop_hook_active": False}, d)
+        assert r.returncode == 0
+        assert json.loads(r.stdout)["decision"] == "block"
+
+
+def test_two_sentence_preamble_blocks():
+    with tempfile.TemporaryDirectory() as d:
+        _set_mode(d, True)
+        msg = "Your filter is a hard gate. It slices rather than re-ranks. Which sort should follow?"
+        r = _run({"last_assistant_message": msg, "stop_hook_active": False}, d)
+        assert r.returncode == 0
+        assert json.loads(r.stdout)["decision"] == "block"
+
+
 if __name__ == "__main__":
     import traceback
 

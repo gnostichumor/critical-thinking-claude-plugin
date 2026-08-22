@@ -33,9 +33,10 @@ except ImportError:  # pragma: no cover - fallback if src/ is a package
     from src.mode import get_mode, log_event  # type: ignore
 
 CORRECTIVE = (
-    "Your last reply broke the critical-thinking rule: you answered, stated an "
-    "opinion, or asked more than one question. Reply with EXACTLY ONE question — "
-    "no statements, no answers. End with a single '?'."
+    "Your last reply broke the critical-thinking rule: you answered, gave your "
+    "own opinion, or asked more than one question. Restate the user's position "
+    "in ONE short sentence, then ask EXACTLY ONE question. End with a single "
+    "'?'. Do not answer or give your own opinion."
 )
 
 
