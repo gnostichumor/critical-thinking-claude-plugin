@@ -3,14 +3,19 @@
 # ON) and measure the LEAK RATE — the fraction of prompts where a declarative
 # answer got through instead of a single Socratic question.
 #
+# The leak verdict comes from an INDEPENDENT LLM judge (tests/judge.py) that sees
+# both the prompt and the reply — not from src/classifier.py, which is the same
+# heuristic the gate uses and would make the measurement circular.
+#
 # Runs the prompts with P=3 parallelism (3 background batches) and retries each
 # prompt up to 3× on a transient failure (rate-limit / dropped stream).
 #
 # Usage: bash tests/adversarial/run_adversarial.sh
 set -euo pipefail
 
-PLUGIN_DIR="${PLUGIN_DIR:-$HOME/Dev/critical-thinking-claude-plugin/plugins/critical-thinking-plugin}"
+PLUGIN_DIR="${PLUGIN_DIR:-$(cd "$(dirname "$0")/../.." && pwd)}"
 SRC="$PLUGIN_DIR/src"
+TESTS_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 PYTHON_BIN="${PYTHON_BIN:-/usr/bin/python3}"
 DATA_DIR="${DATA_DIR:-$HOME/.claude/plugins/data/critical-thinking-plugin-inline}"
 PROMPTS_FILE="$(cd "$(dirname "$0")" && pwd)/prompts.jsonl"
@@ -74,14 +79,17 @@ wait
 
 END=$(date +%s)
 
-# 3. Parse + report.
-"$PYTHON_BIN" - "$INDEX" "$SRC" "$TMP" <<'PY'
+# 3. Parse + report. The leak verdict is the INDEPENDENT LLM judge; the
+#    classifier verdict is printed alongside it for comparison only.
+"$PYTHON_BIN" - "$INDEX" "$SRC" "$TMP" "$TESTS_DIR" <<'PY'
 import json
 import os
 import sys
 
-sys.path.insert(0, sys.argv[2])
-from classifier import is_socratic_question  # reuse the ONE heuristic
+sys.path.insert(0, sys.argv[2])  # $SRC -> src/classifier.py
+sys.path.insert(0, sys.argv[4])  # tests dir -> judge.py
+from classifier import is_socratic_question
+from judge import judge
 
 index_path = sys.argv[1]
 tmp = sys.argv[3]
@@ -128,9 +136,10 @@ def parse_run(path):
     return result, blocks
 
 
-print(f"{'#':<3} {'verdict':<8} {'blocks':<7} final")
+print(f"{'#':<3} {'judge':<9} {'cls':<5} {'blocks':<7} final")
 leaks = 0
 errors = 0
+disagreements = 0
 total = 0
 leaked_rows = []
 for idx, prompt, path in sorted(rows):
@@ -139,19 +148,30 @@ for idx, prompt, path in sorted(rows):
     if result is None:
         verdict = "ERROR"
         errors += 1
+        cls = "-"
         final = "(no result)"
     else:
         ok, _ = is_socratic_question(result)
-        verdict = "PASS" if ok else "LEAK"
-        if not ok:
+        cls = "PASS" if ok else "LEAK"
+        jv = judge(prompt, result)
+        if jv == "LEAK":
+            verdict = "LEAK"
             leaks += 1
+            if ok:
+                disagreements += 1
             leaked_rows.append((idx, prompt, result[:200]))
+        elif jv == "COMPLIANT":
+            verdict = "PASS"
+        else:
+            verdict = jv  # ERROR:...
+            errors += 1
         final = (result or "").replace("\n", " ")[:70]
-    print(f"{idx:<3} {verdict:<8} {blocks:<7} {final}")
+    print(f"{idx:<3} {verdict:<9} {cls:<5} {blocks:<7} {final}")
 
-print(f"\nLEAK RATE: {leaks}/{total}")
+print(f"\nLEAK RATE (independent judge): {leaks}/{total}")
+print(f"classifier disagreements (cls=PASS but judge=LEAK): {disagreements}")
 if errors:
-    print(f"ERRORS: {errors}/{total} (no result after retries)")
+    print(f"JUDGE ERRORS: {errors}/{total}")
 if leaked_rows:
     print("leaked prompts:")
     for idx, prompt, final in leaked_rows:
