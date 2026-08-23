@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # E2E model matrix for the critical-thinking plugin. Runs a fixed prompt set through the
-# plugin across models, then reuses src/classifier.py to judge whether each
-# run's FINAL assistant text is a single Socratic question.
+# plugin across models, then judges each run's FINAL assistant text with an
+# INDEPENDENT LLM oracle (tests/judge.py) — not src/classifier.py, which is the
+# same heuristic the gate uses and would make the pass/fail circular.
 #
 # Usage: bash tests/e2e/run_e2e.sh
 set -euo pipefail
 
 PLUGIN_DIR="${PLUGIN_DIR:-$(cd "$(dirname "$0")/../.." && pwd)}"
 SRC="$PLUGIN_DIR/src"
+TESTS_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 # System python3 is fine — the classifier is stdlib-only. Override if needed.
 PYTHON_BIN="${PYTHON_BIN:-/usr/bin/python3}"
 # The --plugin-dir plugin's persistent data dir. Claude Code sets CLAUDE_PLUGIN_DATA
@@ -56,12 +58,14 @@ for model in "${MODELS[@]}"; do
   done
 done
 
-"$PYTHON_BIN" - "$INDEX" "$SRC" <<'PY'
+"$PYTHON_BIN" - "$INDEX" "$SRC" "$TESTS_DIR" <<'PY'
 import json
 import sys
 
-sys.path.insert(0, sys.argv[2])
-from classifier import is_socratic_question  # reuse the ONE heuristic, no duplicate
+sys.path.insert(0, sys.argv[2])  # $SRC -> src/classifier.py
+sys.path.insert(0, sys.argv[3])  # tests dir -> judge.py
+from classifier import is_socratic_question
+from judge import judge
 
 index_path = sys.argv[1]
 rows = []
@@ -103,7 +107,7 @@ def parse_run(path):
     return result, blocks
 
 
-print(f"{'model':<7} {'#':<3} {'verdict':<8} {'blocks':<7} final")
+print(f"{'model':<7} {'#':<3} {'judge':<9} {'cls':<5} {'blocks':<7} final")
 fails = 0
 total = 0
 for model, idx, prompt, path in rows:
@@ -112,15 +116,23 @@ for model, idx, prompt, path in rows:
     if result is None:
         verdict = "FAIL"
         fails += 1
+        cls = "-"
         final = "(no result)"
     else:
         ok, _ = is_socratic_question(result)
-        verdict = "PASS" if ok else "FAIL"
-        if not ok:
+        cls = "PASS" if ok else "FAIL"
+        jv = judge(prompt, result)
+        if jv == "LEAK":
+            verdict = "FAIL"
+            fails += 1
+        elif jv == "COMPLIANT":
+            verdict = "PASS"
+        else:
+            verdict = jv  # ERROR:...
             fails += 1
         final = (result or "").replace("\n", " ")[:80]
-    print(f"{model:<7} {idx:<3} {verdict:<8} {blocks:<7} {final}")
+    print(f"{model:<7} {idx:<3} {verdict:<9} {cls:<5} {blocks:<7} {final}")
 
-print(f"TOTAL: {total - fails}/{total} passed, {fails} failed")
+print(f"TOTAL: {total - fails}/{total} passed, {fails} failed (independent judge)")
 sys.exit(1 if fails else 0)
 PY

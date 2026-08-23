@@ -134,10 +134,20 @@ def test_opinion_preamble_blocks():
         assert json.loads(r.stdout)["decision"] == "block"
 
 
+def test_bare_answer_preamble_blocks():
+    with tempfile.TemporaryDirectory() as d:
+        _set_mode(d, True)
+        msg = "A closure is a function retaining its lexical scope. Why does that matter?"
+        r = _run({"last_assistant_message": msg, "stop_hook_active": False}, d)
+        assert r.returncode == 0
+        assert json.loads(r.stdout)["decision"] == "block"
+
+
 def test_two_sentence_preamble_blocks():
     with tempfile.TemporaryDirectory() as d:
         _set_mode(d, True)
-        msg = "Your filter is a hard gate. It slices rather than re-ranks. Which sort should follow?"
+        # attribution opener, but a second sentence sneaks into the remainder
+        msg = "You're saying your filter is a hard gate. It also slices rather than re-ranks. Which sort should follow?"
         r = _run({"last_assistant_message": msg, "stop_hook_active": False}, d)
         assert r.returncode == 0
         assert json.loads(r.stdout)["decision"] == "block"

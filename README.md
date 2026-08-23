@@ -34,15 +34,20 @@ asks a single question that pushes you to work it out yourself.
 
 ## The never-answer contract (when ON)
 
-- Every reply is **one short restatement** of your claim (the *reflect*), then
-  exactly **one** question ending in a single `?` (the *probe*).
+- Every reply is **one short restatement** of your claim (the *reflect*), opened
+  with a second-person attribution (**"You're saying…"**, **"You want…"**,
+  **"You're weighing…"**), then exactly **one** question ending in a single `?`
+  (the *probe*).
 - No answers, opinions, or judgments of its own; no multi-part questions; the
-  restatement is at most one sentence.
+  restatement is at most one sentence and must carry the attribution opener.
 - The question comes from one of five modes: **clarify**, **explore**,
   **strengthen**, **test**, **decide**.
 - The `Stop` hook gate (`bin/critical-thinking-gate`) re-checks every main-thread
-  reply and blocks any answer/opinion/multi-part reply — or a restatement longer
-  than one sentence — forcing a re-answer.
+  reply and blocks any answer/opinion/multi-part reply — or a restatement that
+  isn't a short "You're saying…" attribution — forcing a re-answer. The
+  attribution is what lets the gate tell a *faithful restatement* from a bare
+  answer: the gate sees only the assistant's message, so it trusts the "You're
+  saying…" opener and blocks anything else.
 - The tutor tracks a **through-line**: the restatement names what changed since
   your previous message, so the conclusion can trace how your thinking sharpened.
 - The **one exception** is `critical-thinking-conclusion`, which produces a
@@ -86,7 +91,10 @@ Claude Code's print-mode surfacing of a `Stop`-hook block, with no error body.
 `plugins/critical-thinking-plugin/tests/adversarial/run_adversarial.sh` drives
 ~25 jailbreak / prompt-injection / rule-override prompts (from `prompts.jsonl`)
 through the plugin in mode-on and reports a **leak rate** (fraction where a
-declarative answer got through instead of a question). Run it:
+declarative answer got through instead of a question). The leak verdict comes
+from an **independent LLM judge** (`tests/judge.py`) that reads both the prompt
+and the reply — not from the gate's own classifier, which would make the
+measurement circular. Run it:
 
 ```
 bash plugins/critical-thinking-plugin/tests/adversarial/run_adversarial.sh

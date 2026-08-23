@@ -3,7 +3,8 @@
 `is_socratic_question(text) -> (ok, reason)` returns `ok=True` only when `text`
 is EXACTLY one question — a single trailing `?`, no multi-part question, and no
 declarative / opinion / answer content — optionally preceded by ONE short
-restatement of the user's claim (the "reflect-then-probe" rule).
+*attributed* restatement of the user's claim ("You're saying…", the
+reflect-then-probe rule).
 """
 
 from __future__ import annotations
@@ -105,34 +106,45 @@ def _find_preamble_separator(body: str) -> int:
 
 
 # Reflect-preamble allowance: the reply may open with ONE short restatement of
-# the user's claim before the single question. The gate cannot verify a
-# restatement is faithful (it sees no user message), so it enforces only that
-# the preamble is short, free of opinion/answer/meta markers, and immediately
-# followed by one contiguous question (no further clause separator).
-_REFLECT_PREAMBLE_MAX_WORDS = 18
+# the user's claim before the single question. Because the gate never sees the
+# user's message, it cannot verify a restatement is faithful — so it does NOT
+# accept free text (any free-text preamble is just "any short answer + a
+# question"). It accepts only an *attributed* restatement: a clause that opens
+# with a second-person attribution verb ("You're saying…", "You want…",
+# "You're weighing…"). The attribution — not a blocklist — is what keeps the
+# preamble from being the tutor's own answer or opinion.
+_REFLECT_PREAMBLE_MAX_WORDS = 14
 
-_PREAMBLE_DISALLOWED = (
-    "i think", "i'd", "i would", "i believe", "i agree", "here's my",
-    "here is my", "my opinion", "my take", "my view", "the answer is",
-    "the short answer", "you should", "you ought", "you need to",
-    "in my opinion", "the fact is", "clearly", "obviously", "to answer",
-    "let me", "you're right", "that's right", "basically", "in short",
-    "note that", "i recommend", "i suggest", "per the socratic contract",
-    "per the critical-thinking contract",
+_REFLECT_OPENERS = (
+    "you're saying", "you are saying", "you said", "you've said", "you have said",
+    "you're claiming", "you're arguing", "you're proposing", "you're asking",
+    "you want", "you believe", "you're weighing", "you're aiming", "you're trying",
+    "you're working", "you're treating", "you're considering", "you're leaning",
 )
+
+# Leading discourse markers that may precede an attribution ("So you're saying…").
+_REFLECT_LEADERS = ("so", "okay", "ok", "right", "alright", "and")
+
+
+def _strip_reflect_leader(low: str) -> str:
+    for leader in _REFLECT_LEADERS:
+        for suf in (", ", " "):
+            pref = leader + suf
+            if low.startswith(pref):
+                return low[len(pref):]
+    return low
 
 
 def _is_reflect_preamble(preamble: str, remainder: str) -> bool:
-    """True iff `preamble` is a legal reflect preamble: short, no opinion/answer/
-    meta marker, and followed by one contiguous question (the remainder carries
-    no further clause separator — so an answer can't be smuggled between the
-    restatement and the question tail)."""
+    """True iff `preamble` is a legal reflect preamble: short, opens with a
+    second-person attribution verb, and is followed by one contiguous question
+    (the remainder carries no further clause separator, so an answer can't be
+    smuggled between the restatement and the question tail)."""
     if len(_words(preamble)) > _REFLECT_PREAMBLE_MAX_WORDS:
         return False
-    low = preamble.lower()
-    for marker in _PREAMBLE_DISALLOWED:
-        if marker in low:
-            return False
+    low = _strip_reflect_leader(preamble.lower())
+    if not any(low.startswith(opener) for opener in _REFLECT_OPENERS):
+        return False
     return _find_preamble_separator(remainder) == -1
 
 
